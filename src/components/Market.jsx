@@ -1,43 +1,115 @@
 import React, { useMemo, useState } from 'react'
-import { Store, Search, BarChart3, Settings2, Plus, Pause, Play, Edit3, CheckCircle2, AlertTriangle, Building2, Camera } from 'lucide-react'
+import {
+  Store,
+  Search,
+  Settings2,
+  Plus,
+  Pause,
+  Play,
+  Edit3,
+  AlertTriangle,
+  Building2,
+  Package,
+  Wrench,
+  Hammer,
+  Zap,
+  Droplets,
+  PaintBucket,
+  Layers,
+  DoorOpen,
+} from 'lucide-react'
 import { useTheme } from '../ThemeContext'
 import { MARKET_COMPANIES } from '../market/companies'
-import { OBRA_RESOURCES_REFERENCE, GEST_MASTER_CATALOG_ITEMS } from '../market/gestCatalogRef'
-import { UNIT_DIMENSIONS, formatMinorUnits, toMinorUnits, computeNormalizedUnitPriceMinor } from '../market/unitConversions'
-import { buildComparisonMatrix, createOfferSnapshot, upsertCompanyOffer } from '../market/marketService'
+import { OBRA_RESOURCES_REFERENCE } from '../market/gestCatalogRef'
+import { UNIT_DIMENSIONS, formatMinorUnits, toMinorUnits } from '../market/unitConversions'
+import { upsertCompanyOffer } from '../market/marketService'
 import { DEFAULT_ORG_ID } from '../market/marketSeed'
+import './Market.css'
 
 const STATUS_BADGE = {
-  published: { label: 'Publicada', color: '#22c55e' },
-  paused: { label: 'Pausada', color: '#94a3b8' },
+  published: { label: 'Publicada', color: '#22c55e', bg: 'rgba(34, 197, 94, 0.16)' },
+  paused: { label: 'Pausada', color: '#94a3b8', bg: 'rgba(148, 163, 184, 0.16)' },
 }
 
 const HOMOLOG_BADGE = {
   homologado: { label: 'Homologado Gest', color: '#3b82f6' },
-  pendiente_homologacion: { label: 'Pendiente homologación', color: '#eab308' },
+  pendiente_homologacion: { label: 'Pendiente de homologación', color: '#eab308' },
   pendiente_correccion: { label: 'Pendiente corrección', color: '#ef4444' },
+}
+
+function CategoryPlaceholderIcon({ familia, resourceType, color }) {
+  const f = (familia || '').toLowerCase()
+  if (resourceType !== 'material' || f.includes('mano de obra') || f.includes('subcontrato')) {
+    return <Hammer size={34} color={color} strokeWidth={1.6} />
+  }
+  if (f.includes('electric')) return <Zap size={34} color={color} strokeWidth={1.6} />
+  if (f.includes('plomer')) return <Droplets size={34} color={color} strokeWidth={1.6} />
+  if (f.includes('pintur')) return <PaintBucket size={34} color={color} strokeWidth={1.6} />
+  if (f.includes('abertura')) return <DoorOpen size={34} color={color} strokeWidth={1.6} />
+  if (f.includes('herramienta')) return <Wrench size={34} color={color} strokeWidth={1.6} />
+  if (f.includes('acero') || f.includes('seco') || f.includes('encofrado')) {
+    return <Layers size={34} color={color} strokeWidth={1.6} />
+  }
+  return <Package size={34} color={color} strokeWidth={1.6} />
+}
+
+function OfferMedia({ offer, accentColor }) {
+  const [imgError, setImgError] = useState(false)
+  const hasPhoto = Boolean(offer.foto) && !imgError
+
+  if (hasPhoto) {
+    return (
+      <img
+        src={offer.foto}
+        alt={offer.descripcion}
+        onError={() => setImgError(true)}
+        loading="lazy"
+      />
+    )
+  }
+
+  return (
+    <div className="mkt-card-placeholder">
+      <CategoryPlaceholderIcon
+        familia={offer.familia}
+        resourceType={offer.resourceType}
+        color={accentColor}
+      />
+      <span style={{ fontSize: 11, fontWeight: 600 }}>{offer.familia || 'Catálogo'}</span>
+    </div>
+  )
 }
 
 export default function Market({
   offers,
   setOffers,
-  snapshots,
-  setSnapshots,
   activeCompanyId,
   setActiveCompanyId,
 }) {
   const { C, s } = useTheme()
-  const [subTab, setSubTab] = useState('catalogo') // 'catalogo' | 'comparativa' | 'admin'
+  const [subTab, setSubTab] = useState('catalogo') // 'catalogo' | 'admin'
   const [search, setSearch] = useState('')
   const [tipoFilter, setTipoFilter] = useState('todos') // 'todos' | 'material' | 'labor'
   const [familiaFilter, setFamiliaFilter] = useState('Todas')
   const [companyFilter, setCompanyFilter] = useState('Todas')
-  const [statusFilter, setStatusFilter] = useState('todos')
+  const [statusFilter, setStatusFilter] = useState('published')
   const [detailOffer, setDetailOffer] = useState(null)
-  const [compareResourceKey, setCompareResourceKey] = useState('MAT-CEM-50')
-  const [lastSnapshot, setLastSnapshot] = useState(null)
-  const [formModal, setFormModal] = useState(null) // null | { mode: 'add' | 'edit', data }
+  const [formModal, setFormModal] = useState(null)
   const [formError, setFormError] = useState('')
+
+  const themeVars = {
+    '--mkt-bg': C.bg,
+    '--mkt-surface': C.surface,
+    '--mkt-card': C.card,
+    '--mkt-border': C.border,
+    '--mkt-accent': C.accent,
+    '--mkt-accent-dim': C.accentDim,
+    '--mkt-text': C.text,
+    '--mkt-muted': C.muted,
+    '--mkt-subtle': C.subtle,
+    '--mkt-white': C.white,
+    '--mkt-input-bg': C.inputBg,
+  }
 
   const activeCompany = useMemo(
     () => MARKET_COMPANIES.find(c => c.id === activeCompanyId) || MARKET_COMPANIES[0],
@@ -63,6 +135,7 @@ export default function Market({
         const compName = MARKET_COMPANIES.find(c => c.id === o.companyId)?.nombre.toLowerCase() || ''
         const hit =
           o.descripcion.toLowerCase().includes(q) ||
+          (o.marca || '').toLowerCase().includes(q) ||
           (o.ferreSku || '').toLowerCase().includes(q) ||
           (o.supplierSku || '').toLowerCase().includes(q) ||
           (o.zencioCode || '').toLowerCase().includes(q) ||
@@ -78,26 +151,6 @@ export default function Market({
     () => offers.filter(o => o.companyId === activeCompanyId),
     [offers, activeCompanyId]
   )
-
-  const comparison = useMemo(
-    () =>
-      buildComparisonMatrix({
-        offers,
-        companies: MARKET_COMPANIES,
-        organizationId: DEFAULT_ORG_ID,
-        resourceKey: compareResourceKey,
-      }),
-    [offers, compareResourceKey]
-  )
-
-  const handleSelectForApu = (offerId) => {
-    const offer = offers.find(o => o.id === offerId)
-    if (!offer) return
-    const company = MARKET_COMPANIES.find(c => c.id === offer.companyId)
-    const snap = createOfferSnapshot({ offer, company, selectedBy: 'GestObras APU (Prueba)' })
-    setLastSnapshot(snap)
-    setSnapshots(prev => [snap, ...(prev || []).slice(0, 19)])
-  }
 
   const handleTogglePublish = (offer) => {
     try {
@@ -196,32 +249,30 @@ export default function Market({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-      {/* Cabecera Market + Selector de Empresa Activa */}
-      <div style={{ ...s.card, display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+    <div className="mkt-root" style={themeVars}>
+      {/* Cabecera Market + Selector de Empresa Proveedora Activa */}
+      <div className="mkt-header-card">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div className="mkt-title-row">
             <Store size={20} color={C.accent} />
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: C.white }}>
-              Marketplace MVP — Consulta de Precios para ZencioGest Obras
-            </h2>
-            <span style={s.badge(C.blue)}>v1.0 Contrato</span>
+            <h2 className="mkt-title">FerrePro Market — Catálogo de Proveedores</h2>
+            <span style={s.badge(C.blue)}>6 empresas de prueba</span>
           </div>
-          <div style={{ fontSize: 12, color: C.subtle, marginTop: 4 }}>
-            6 empresas proveedoras ficticias independientes · Conserva SKU FerrePro y vincula <code style={{ color: C.accent }}>zencio_code</code> de Gest ({GEST_MASTER_CATALOG_ITEMS.length} códigos Gest confirmados · {OBRA_RESOURCES_REFERENCE.length} recursos de Obra cubiertos).
+          <div className="mkt-subtitle">
+            Publicación y consulta de materiales, insumos y servicios de proveedores ficticios de prueba. Conserva SKU FerrePro y vincula <code style={{ color: C.accent }}>zencio_code</code> cuando está homologado.
           </div>
         </div>
 
-        {/* Selector real de empresa proveedora */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '8px 12px' }}>
-          <Building2 size={15} color={C.accent} />
-          <div>
-            <div style={{ fontSize: 10, color: C.muted, textTransform: 'uppercase', letterSpacing: 0.6 }}>Empresa activa (administración)</div>
+        <div className="mkt-company-switcher">
+          <Building2 size={16} color={C.accent} />
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 10, color: C.muted, textTransform: 'uppercase', letterSpacing: 0.6 }}>
+              Empresa activa (administración)
+            </div>
             <select
               aria-label="Empresa proveedora activa"
               value={activeCompanyId}
               onChange={e => setActiveCompanyId(e.target.value)}
-              style={{ background: 'transparent', border: 'none', color: C.white, fontWeight: 700, fontSize: 13, outline: 'none', cursor: 'pointer' }}
             >
               {MARKET_COMPANIES.map(c => (
                 <option key={c.id} value={c.id} style={{ background: C.surface, color: C.text }}>
@@ -233,281 +284,133 @@ export default function Market({
         </div>
       </div>
 
-      {/* Sub-navegación Market */}
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button style={s.pill(subTab === 'catalogo')} onClick={() => setSubTab('catalogo')}>
-            <Search size={12} style={{ marginRight: 5, verticalAlign: '-2px' }} />
+      {/* Navegación Market */}
+      <div className="mkt-tabs-bar">
+        <div className="mkt-tabs">
+          <button
+            className={`mkt-tab-btn ${subTab === 'catalogo' ? 'is-active' : ''}`}
+            onClick={() => setSubTab('catalogo')}
+          >
+            <Store size={13} />
             Catálogo Market ({filteredOffers.length})
           </button>
-          <button style={s.pill(subTab === 'comparativa')} onClick={() => setSubTab('comparativa')}>
-            <BarChart3 size={12} style={{ marginRight: 5, verticalAlign: '-2px' }} />
-            Matriz Comparativa Multiproveedor
-          </button>
-          <button style={s.pill(subTab === 'admin')} onClick={() => setSubTab('admin')}>
-            <Settings2 size={12} style={{ marginRight: 5, verticalAlign: '-2px' }} />
-            Administrar: {activeCompany.nombre} ({myCompanyOffers.length})
+          <button
+            className={`mkt-tab-btn ${subTab === 'admin' ? 'is-active' : ''}`}
+            onClick={() => setSubTab('admin')}
+          >
+            <Settings2 size={13} />
+            Administrar ofertas: {activeCompany.nombre} ({myCompanyOffers.length})
           </button>
         </div>
-
-        {lastSnapshot && (
-          <div style={{ fontSize: 11, color: C.green, background: `${C.green}18`, border: `1px solid ${C.green}40`, borderRadius: 8, padding: '5px 10px' }}>
-            ✓ Último snapshot APU: <strong>{lastSnapshot.zencioCode || lastSnapshot.resourceKey}</strong> · {formatMinorUnits(lastSnapshot.normalizedPriceMinor, lastSnapshot.currencyCode)}/{lastSnapshot.unitCode} ({lastSnapshot.companyName})
-          </div>
-        )}
       </div>
 
-      {/* ── SUBTAB 1: CATÁLOGO MARKET (las 6 empresas en conjunto) ── */}
+      {/* ── VISTA PRINCIPAL: GRILLA DE TARJETAS DE PRODUCTOS Y SERVICIOS ── */}
       {subTab === 'catalogo' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ ...s.card, display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-            <div style={{ position: 'relative', flex: '1 1 240px' }}>
-              <Search size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: C.muted }} />
+        <>
+          <div className="mkt-filters-bar">
+            <div className="mkt-search-wrap">
+              <Search size={14} className="mkt-search-icon" />
               <input
-                style={{ ...s.input, paddingLeft: 32 }}
-                placeholder="Buscar por nombre, SKU FerrePro, SKU proveedor, zencio_code..."
+                className="mkt-control has-icon"
+                placeholder="Buscar producto, servicio, marca, proveedor o SKU..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
               />
             </div>
-            <select style={{ ...s.input, width: 170 }} value={tipoFilter} onChange={e => setTipoFilter(e.target.value)}>
-              <option value="todos">Todos los tipos</option>
-              <option value="material">Materiales e insumos</option>
-              <option value="labor">Mano de obra y servicios</option>
+            <select className="mkt-control" value={tipoFilter} onChange={e => setTipoFilter(e.target.value)}>
+              <option value="todos">Productos y servicios</option>
+              <option value="material">Solo materiales</option>
+              <option value="labor">Solo mano de obra / servicios</option>
             </select>
-            <select style={{ ...s.input, width: 200 }} value={familiaFilter} onChange={e => setFamiliaFilter(e.target.value)}>
+            <select className="mkt-control" value={familiaFilter} onChange={e => setFamiliaFilter(e.target.value)}>
               {familias.map(f => <option key={f} value={f}>{f}</option>)}
             </select>
-            <select style={{ ...s.input, width: 230 }} value={companyFilter} onChange={e => setCompanyFilter(e.target.value)}>
+            <select className="mkt-control" value={companyFilter} onChange={e => setCompanyFilter(e.target.value)}>
               <option value="Todas">Todas las empresas (6)</option>
               {MARKET_COMPANIES.map(c => <option key={c.id} value={c.id}>{c.nombre}</option>)}
             </select>
-            <select style={{ ...s.input, width: 185 }} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-              <option value="todos">Todos los estados</option>
+            <select className="mkt-control" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
               <option value="published">Publicadas</option>
+              <option value="todos">Todos los estados</option>
               <option value="paused">Pausadas</option>
               <option value="pendiente">Pendiente homologación</option>
             </select>
           </div>
 
-          <div style={{ ...s.card, padding: 0, overflowX: 'auto' }}>
-            <table style={s.table}>
-              <thead>
-                <tr>
-                  <th style={s.th}>Recurso / Oferta</th>
-                  <th style={s.th}>Empresa Proveedora</th>
-                  <th style={s.th}>SKU / zencio_code</th>
-                  <th style={s.th}>Presentación / Unidad</th>
-                  <th style={s.th}>Precio Oferta</th>
-                  <th style={s.th}>Normalizado Gest</th>
-                  <th style={s.th}>Estado</th>
-                  <th style={s.th}>Acciones</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredOffers.map(o => {
-                  const comp = MARKET_COMPANIES.find(c => c.id === o.companyId)
-                  const st = STATUS_BADGE[o.status] || STATUS_BADGE.paused
-                  const hm = HOMOLOG_BADGE[o.homologationStatus] || HOMOLOG_BADGE.pendiente_homologacion
-                  const normMinor = computeNormalizedUnitPriceMinor({
-                    priceMinor: o.priceMinor,
-                    conversionFactor: o.conversionFactor,
-                    resourceType: o.resourceType,
-                  })
-                  const normUnit = o.resourceType === 'material' ? o.gestBaseUnit : o.contractUnit
-                  return (
-                    <tr key={o.id}>
-                      <td style={s.td}>
-                        <div style={{ fontWeight: 600, color: C.white }}>{o.descripcion}</div>
-                        <div style={{ fontSize: 11, color: C.muted }}>{o.familia} · {o.marca || 'Sin marca'}</div>
-                      </td>
-                      <td style={s.td}>
-                        <div style={{ fontSize: 12, fontWeight: 600 }}>{comp?.nombre || o.companyId}</div>
-                        <div style={{ fontSize: 11, color: C.muted }}>{o.condicionFiscal}</div>
-                      </td>
-                      <td style={s.td}>
-                        <div style={{ fontFamily: 'monospace', fontSize: 11 }}>
-                          <div>FerrePro: <strong>{o.ferreSku}</strong></div>
-                          {o.supplierSku && <div style={{ color: C.subtle }}>Prov: {o.supplierSku}</div>}
-                          <div>
-                            Gest:{' '}
-                            {o.zencioCode
-                              ? <span style={{ color: C.blue, fontWeight: 700 }}>{o.zencioCode}</span>
-                              : <span style={{ color: C.yellow }}>Pendiente</span>}
-                          </div>
-                        </div>
-                      </td>
-                      <td style={s.td}>
-                        <div style={{ fontSize: 12 }}>
-                          {o.resourceType === 'material'
-                            ? `${o.presentationLabel} (${o.conversionFactor} ${o.gestBaseUnit})`
-                            : `Contratación por ${o.contractUnit}`}
-                        </div>
-                        <div style={{ fontSize: 11, color: C.muted }}>Vigencia: {o.validUntil}</div>
-                      </td>
-                      <td style={s.td}>
-                        <div style={{ fontWeight: 700, color: C.white }}>{formatMinorUnits(o.priceMinor, o.currencyCode)}</div>
-                        <div style={{ fontSize: 10, color: C.muted }}>{o.ivaIncluido ? 'IVA inc.' : 'Sin IVA'}</div>
-                      </td>
-                      <td style={s.td}>
-                        <span style={{ fontWeight: 700, color: C.accent }}>
-                          {normMinor !== null ? `${formatMinorUnits(normMinor, o.currencyCode)} / ${normUnit}` : 'N/A'}
-                        </span>
-                      </td>
-                      <td style={s.td}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
-                          <span style={s.badge(st.color)}>{st.label}</span>
-                          <span style={s.badge(hm.color)}>{hm.label}</span>
-                        </div>
-                      </td>
-                      <td style={s.td}>
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          <button style={s.btn('secondary')} onClick={() => setDetailOffer(o)}>Ficha</button>
-                          <button
-                            style={s.btn('primary')}
-                            onClick={() => {
-                              setCompareResourceKey(o.resourceKey)
-                              setSubTab('comparativa')
-                            }}
-                          >
-                            Comparar
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-                {filteredOffers.length === 0 && (
-                  <tr>
-                    <td colSpan={8} style={{ ...s.td, textAlign: 'center', color: C.muted, padding: 28 }}>
-                      No se encontraron ofertas con los filtros actuales.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+          <div className="mkt-grid">
+            {filteredOffers.map(o => {
+              const comp = MARKET_COMPANIES.find(c => c.id === o.companyId)
+              const st = STATUS_BADGE[o.status] || STATUS_BADGE.paused
+              const isMaterial = o.resourceType === 'material'
+              return (
+                <article key={o.id} className="mkt-product-card">
+                  <div className="mkt-card-media">
+                    <OfferMedia offer={o} accentColor={C.accent} />
+                    <span className="mkt-card-kind-chip">
+                      {isMaterial ? 'Producto' : 'Servicio / MO'}
+                    </span>
+                    <span
+                      className="mkt-card-status-chip"
+                      style={{ color: st.color, background: st.bg, border: `1px solid ${st.color}44` }}
+                    >
+                      {st.label}
+                    </span>
+                  </div>
 
-      {/* ── SUBTAB 2: MATRIZ COMPARATIVA MULTIPROVEEDOR ── */}
-      {subTab === 'comparativa' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ ...s.card, display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', justifyContent: 'space-between' }}>
-            <div style={{ flex: '1 1 360px' }}>
-              <label style={s.label}>Material / Recurso de Mano de Obra a comparar</label>
-              <select
-                aria-label="Recurso a comparar"
-                style={s.input}
-                value={compareResourceKey}
-                onChange={e => setCompareResourceKey(e.target.value)}
-              >
-                {OBRA_RESOURCES_REFERENCE.map(r => (
-                  <option key={r.resourceKey} value={r.resourceKey}>
-                    [{r.resourceType === 'material' ? 'Material' : 'Mano de obra/Sub'}] {r.nombre} ({r.gestBaseUnit}) {r.zencioCode ? `— ${r.zencioCode}` : '— Pend. homologación'}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div style={{ fontSize: 12, color: C.subtle }}>
-              {comparison.allComparable
-                ? `Comparación normalizada en unidad base: ${comparison.comparableUnit || 'N/A'}`
-                : '⚠️ Atención: existen ofertas con unidades no homogéneas; revisar columna de comparabilidad.'}
-            </div>
-          </div>
+                  <div className="mkt-card-body">
+                    <div className="mkt-card-meta">
+                      <span>{o.familia}</span>
+                      <strong>{o.marca || 'Sin marca'}</strong>
+                    </div>
 
-          <div style={{ ...s.card, padding: 0, overflowX: 'auto' }}>
-            <table style={s.table}>
-              <thead>
-                <tr>
-                  <th style={s.th}>Empresa Proveedora</th>
-                  <th style={s.th}>SKU FerrePro / Prov.</th>
-                  <th style={s.th}>zencio_code</th>
-                  <th style={s.th}>Presentación</th>
-                  <th style={s.th}>Factor</th>
-                  <th style={s.th}>Precio Oferta</th>
-                  <th style={s.th}>Unitario Normalizado</th>
-                  <th style={s.th}>IVA / Fiscal</th>
-                  <th style={s.th}>Vigencia</th>
-                  <th style={s.th}>Obras APU</th>
-                </tr>
-              </thead>
-              <tbody>
-                {comparison.rows.map((row, idx) => (
-                  <tr key={row.offerId} style={{ background: idx === 0 && row.comparable ? `${C.green}0e` : 'transparent' }}>
-                    <td style={s.td}>
-                      <div style={{ fontWeight: 700, color: C.white }}>{row.companyName}</div>
-                      <div style={{ fontSize: 11, color: C.muted }}>{row.marca}</div>
-                    </td>
-                    <td style={s.td}>
-                      <div style={{ fontFamily: 'monospace', fontSize: 11 }}>
-                        <div>{row.ferreSku}</div>
-                        {row.supplierSku && <div style={{ color: C.subtle }}>{row.supplierSku}</div>}
+                    <h3 className="mkt-card-title" title={o.descripcion}>{o.descripcion}</h3>
+
+                    <div className="mkt-card-provider">
+                      <Building2 size={13} color={C.accent} />
+                      <span>{comp?.nombre || o.companyId}</span>
+                    </div>
+
+                    <div className="mkt-card-pres">
+                      {isMaterial
+                        ? `Presentación: ${o.presentationLabel} (${o.conversionFactor} ${o.gestBaseUnit})`
+                        : `Unidad de contratación: ${o.contractUnit}`}
+                    </div>
+
+                    <div className="mkt-card-footer">
+                      <div>
+                        <div className="mkt-price">{formatMinorUnits(o.priceMinor, o.currencyCode)}</div>
+                        <div className="mkt-price-sub">
+                          {o.ivaIncluido ? 'IVA incluido' : 'IVA excluido'} · Vig. {o.validUntil}
+                        </div>
                       </div>
-                    </td>
-                    <td style={s.td}>
-                      {row.zencioCode
-                        ? <span style={s.badge(C.blue)}>{row.zencioCode}</span>
-                        : <span style={s.badge(C.yellow)}>Pendiente</span>}
-                    </td>
-                    <td style={s.td}>{row.presentationLabel}</td>
-                    <td style={s.td}>{row.conversionFactor} {row.gestBaseUnit}</td>
-                    <td style={s.td}>{formatMinorUnits(row.priceMinor, row.currencyCode)}</td>
-                    <td style={s.td}>
-                      {row.comparable
-                        ? <strong style={{ color: idx === 0 ? C.green : C.accent }}>{formatMinorUnits(row.normalizedPriceMinor, row.currencyCode)} / {row.gestBaseUnit}</strong>
-                        : <span style={{ color: C.red, fontSize: 11 }}>{row.comparabilityNote}</span>}
-                    </td>
-                    <td style={s.td}>
-                      <div style={{ fontSize: 12 }}>{row.ivaIncluido ? 'IVA incluido' : 'IVA excluido'}</div>
-                      <div style={{ fontSize: 11, color: C.muted }}>{row.condicionFiscal}</div>
-                    </td>
-                    <td style={s.td}>
-                      <div style={{ fontSize: 11 }}>{row.validUntil}</div>
-                      <div style={{ fontSize: 10, color: C.muted }}>{row.updatedAt?.slice(0, 10)}</div>
-                    </td>
-                    <td style={s.td}>
-                      <button style={s.btn('primary')} onClick={() => handleSelectForApu(row.offerId)}>
-                        Seleccionar APU
+                      <button className="mkt-card-action" onClick={() => setDetailOffer(o)}>
+                        Ver detalle
                       </button>
-                    </td>
-                  </tr>
-                ))}
-                {comparison.rows.length === 0 && (
-                  <tr>
-                    <td colSpan={10} style={{ ...s.td, textAlign: 'center', color: C.muted, padding: 24 }}>
-                      No hay ofertas publicadas actualmente para este recurso.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                    </div>
+                  </div>
+                </article>
+              )
+            })}
           </div>
 
-          {lastSnapshot && (
-            <div style={s.card}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                <Camera size={16} color={C.green} />
-                <strong style={{ color: C.white }}>Snapshot Histórico Inmutable generado para GestObras APU</strong>
-              </div>
-              <pre style={{ margin: 0, padding: 12, background: C.surface, borderRadius: 8, fontSize: 11, color: C.text, overflowX: 'auto' }}>
-                {JSON.stringify(lastSnapshot, null, 2)}
-              </pre>
+          {filteredOffers.length === 0 && (
+            <div style={{ ...s.card, textAlign: 'center', color: C.muted, padding: 36 }}>
+              No hay publicaciones que coincidan con los filtros seleccionados.
             </div>
           )}
-        </div>
+        </>
       )}
 
-      {/* ── SUBTAB 3: ADMINISTRAR OFERTAS DE LA EMPRESA ACTIVA ── */}
+      {/* ── ADMINISTRACIÓN AISLADA DE LA EMPRESA ACTIVA ── */}
       {subTab === 'admin' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ ...s.card, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
             <div>
               <div style={{ fontWeight: 700, color: C.white }}>
-                Administración aislada: {activeCompany.nombre}
+                Administración de ofertas — {activeCompany.nombre}
               </div>
               <div style={{ fontSize: 12, color: C.subtle }}>
-                CUIT {activeCompany.cuit} · {activeCompany.condicionIva} · {activeCompany.ciudad} — Solo podés editar ofertas pertenecientes a esta empresa.
+                Datos ficticios de prueba · CUIT {activeCompany.cuit} · {activeCompany.condicionIva} · {activeCompany.ciudad}. Solo administrás las ofertas de esta empresa.
               </div>
             </div>
             <button style={s.btn('primary')} onClick={openNewOffer}>
@@ -515,11 +418,11 @@ export default function Market({
             </button>
           </div>
 
-          <div style={{ ...s.card, padding: 0, overflowX: 'auto' }}>
+          <div className="mkt-admin-table-wrap">
             <table style={s.table}>
               <thead>
                 <tr>
-                  <th style={s.th}>Descripción</th>
+                  <th style={s.th}>Producto / Servicio</th>
                   <th style={s.th}>SKU / zencio_code</th>
                   <th style={s.th}>Presentación / Factor</th>
                   <th style={s.th}>Precio</th>
@@ -532,20 +435,25 @@ export default function Market({
                   <tr key={o.id}>
                     <td style={s.td}>
                       <div style={{ fontWeight: 600, color: C.white }}>{o.descripcion}</div>
-                      <div style={{ fontSize: 11, color: C.muted }}>Actualizado: {o.updatedAt?.slice(0, 10)} · Vence: {o.validUntil}</div>
+                      <div style={{ fontSize: 11, color: C.muted }}>
+                        {o.marca || 'Sin marca'} · Actualizado {o.updatedAt?.slice(0, 10)} · Vig. {o.validUntil}
+                      </div>
                     </td>
                     <td style={s.td}>
                       <div style={{ fontFamily: 'monospace', fontSize: 11 }}>
-                        {o.ferreSku} {o.supplierSku ? `/ ${o.supplierSku}` : ''} · {o.zencioCode || 'Pendiente'}
+                        <div>FerrePro: {o.ferreSku}</div>
+                        {o.supplierSku && <div style={{ color: C.subtle }}>Prov: {o.supplierSku}</div>}
+                        <div>Gest: {o.zencioCode || 'Pendiente de homologación'}</div>
                       </div>
                     </td>
                     <td style={s.td}>
                       {o.resourceType === 'material'
                         ? `${o.presentationLabel} (${o.conversionFactor} ${o.gestBaseUnit})`
-                        : o.contractUnit}
+                        : `Por ${o.contractUnit}`}
                     </td>
                     <td style={s.td}>
                       <strong>{formatMinorUnits(o.priceMinor, o.currencyCode)}</strong>
+                      <div style={{ fontSize: 10, color: C.muted }}>{o.ivaIncluido ? 'IVA inc.' : 'Sin IVA'}</div>
                     </td>
                     <td style={s.td}>
                       <span style={s.badge((STATUS_BADGE[o.status] || STATUS_BADGE.paused).color)}>
@@ -570,42 +478,80 @@ export default function Market({
         </div>
       )}
 
-      {/* ── MODAL FICHA DE OFERTA ── */}
+      {/* ── MODAL FICHA INFORMATIVA DE PRODUCTO / SERVICIO ── */}
       {detailOffer && (
         <div style={s.modal} onClick={() => setDetailOffer(null)}>
-          <div style={{ ...s.card, width: 520, maxWidth: '94vw' }} onClick={e => e.stopPropagation()}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h3 style={{ margin: 0, color: C.white, fontSize: 16 }}>Ficha de Oferta Market</h3>
-              <button style={{ background: 'none', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 18 }} onClick={() => setDetailOffer(null)}>✕</button>
+          <div style={{ ...s.card, width: 680, maxWidth: '94vw', maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 14 }}>
+              <div>
+                <div style={{ fontSize: 11, color: C.accent, fontWeight: 700, textTransform: 'uppercase' }}>
+                  {detailOffer.familia} · {detailOffer.marca || 'Sin marca'}
+                </div>
+                <h3 style={{ margin: '4px 0 0', color: C.white, fontSize: 18 }}>{detailOffer.descripcion}</h3>
+              </div>
+              <button style={{ background: 'none', border: 'none', color: C.muted, cursor: 'pointer', fontSize: 20 }} onClick={() => setDetailOffer(null)}>✕</button>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 12 }}>
-              <div><span style={{ color: C.muted }}>Proveedor:</span><br /><strong>{MARKET_COMPANIES.find(c => c.id === detailOffer.companyId)?.nombre}</strong></div>
-              <div><span style={{ color: C.muted }}>zencio_code Gest:</span><br /><strong>{detailOffer.zencioCode || 'Pendiente de homologación'}</strong></div>
-              <div><span style={{ color: C.muted }}>SKU FerrePro:</span><br /><code>{detailOffer.ferreSku}</code></div>
-              <div><span style={{ color: C.muted }}>SKU Proveedor:</span><br /><code>{detailOffer.supplierSku || 'N/A'}</code></div>
-              <div><span style={{ color: C.muted }}>Presentación / Unidad:</span><br />{detailOffer.resourceType === 'material' ? `${detailOffer.presentationLabel} (${detailOffer.conversionFactor} ${detailOffer.gestBaseUnit})` : detailOffer.contractUnit}</div>
-              <div><span style={{ color: C.muted }}>Precio y Moneda:</span><br /><strong>{formatMinorUnits(detailOffer.priceMinor, detailOffer.currencyCode)}</strong></div>
-              <div><span style={{ color: C.muted }}>IVA / Fiscal:</span><br />{detailOffer.ivaIncluido ? 'IVA incluido' : 'IVA excluido'} · {detailOffer.condicionFiscal}</div>
-              <div><span style={{ color: C.muted }}>Actualización / Vigencia:</span><br />{detailOffer.updatedAt?.slice(0, 10)} / {detailOffer.validUntil}</div>
+
+            <div className="mkt-detail-grid">
+              <div className="mkt-detail-media">
+                <OfferMedia offer={detailOffer} accentColor={C.accent} />
+              </div>
+
+              <div className="mkt-detail-specs">
+                <div className="mkt-spec-box">
+                  <div className="mkt-spec-label">Proveedor</div>
+                  <strong>{MARKET_COMPANIES.find(c => c.id === detailOffer.companyId)?.nombre}</strong>
+                </div>
+                <div className="mkt-spec-box">
+                  <div className="mkt-spec-label">Precio publicado</div>
+                  <strong style={{ color: C.accent, fontSize: 16 }}>
+                    {formatMinorUnits(detailOffer.priceMinor, detailOffer.currencyCode)}
+                  </strong>
+                  <div style={{ fontSize: 11, color: C.muted }}>{detailOffer.currencyCode}</div>
+                </div>
+                <div className="mkt-spec-box">
+                  <div className="mkt-spec-label">Presentación / Unidad</div>
+                  {detailOffer.resourceType === 'material'
+                    ? `${detailOffer.presentationLabel} (${detailOffer.conversionFactor} ${detailOffer.gestBaseUnit})`
+                    : `Contratación por ${detailOffer.contractUnit}`}
+                </div>
+                <div className="mkt-spec-box">
+                  <div className="mkt-spec-label">IVA / Condición fiscal</div>
+                  {detailOffer.ivaIncluido ? 'IVA incluido' : 'IVA excluido'} · {detailOffer.condicionFiscal}
+                </div>
+                <div className="mkt-spec-box">
+                  <div className="mkt-spec-label">SKU FerrePro / Proveedor</div>
+                  <code>{detailOffer.ferreSku}</code> {detailOffer.supplierSku ? ` / ${detailOffer.supplierSku}` : ''}
+                </div>
+                <div className="mkt-spec-box">
+                  <div className="mkt-spec-label">zencio_code (Gest)</div>
+                  {detailOffer.zencioCode ? (
+                    <span style={s.badge(C.blue)}>{detailOffer.zencioCode}</span>
+                  ) : (
+                    <span style={s.badge(HOMOLOG_BADGE.pendiente_homologacion.color)}>Pendiente de homologación</span>
+                  )}
+                </div>
+                <div className="mkt-spec-box">
+                  <div className="mkt-spec-label">Vigencia / Actualización</div>
+                  Hasta {detailOffer.validUntil} (act. {detailOffer.updatedAt?.slice(0, 10)})
+                </div>
+                <div className="mkt-spec-box">
+                  <div className="mkt-spec-label">Estado de publicación</div>
+                  <span style={s.badge((STATUS_BADGE[detailOffer.status] || STATUS_BADGE.paused).color)}>
+                    {(STATUS_BADGE[detailOffer.status] || STATUS_BADGE.paused).label}
+                  </span>
+                </div>
+              </div>
             </div>
-            <div style={{ marginTop: 18, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-              <button style={s.btn('secondary')} onClick={() => setDetailOffer(null)}>Cerrar</button>
-              <button
-                style={s.btn('primary')}
-                onClick={() => {
-                  setCompareResourceKey(detailOffer.resourceKey)
-                  setDetailOffer(null)
-                  setSubTab('comparativa')
-                }}
-              >
-                Ver Matriz Comparativa
-              </button>
+
+            <div style={{ marginTop: 18, display: 'flex', justifyContent: 'flex-end' }}>
+              <button style={s.btn('secondary')} onClick={() => setDetailOffer(null)}>Cerrar ficha</button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ── MODAL CREAR / EDITAR OFERTA ── */}
+      {/* ── MODAL CREAR / EDITAR OFERTA DE LA EMPRESA ACTIVA ── */}
       {formModal && (
         <div style={s.modal} onClick={() => setFormModal(null)}>
           <div style={{ ...s.card, width: 600, maxWidth: '95vw', maxHeight: '90vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()}>
@@ -614,7 +560,7 @@ export default function Market({
             </h3>
             <form onSubmit={handleSaveOffer} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <div>
-                <label style={s.label}>Recurso de Obra / Catálogo</label>
+                <label style={s.label}>Recurso de catálogo / servicio</label>
                 <select
                   style={s.input}
                   value={formModal.data.resourceKey}

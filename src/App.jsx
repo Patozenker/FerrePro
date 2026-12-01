@@ -175,7 +175,6 @@ export default function App() {
   const [categoriasExtra,  setCategoriasExtra]  = useStorage('categoriasExtra',  [])
   const [pagosServicios,   setPagosServicios]   = useStorage('pagosServicios',   [])
   const [marketOffers,     setMarketOffers]     = useStorage('marketOffers',     INITIAL_MARKET_OFFERS)
-  const [marketSnapshots,  setMarketSnapshots]  = useStorage('marketSnapshots',  [])
   const [activeCompanyId,  setActiveCompanyId]  = useState(MARKET_COMPANIES[0].id)
   const [configAdmin,      setConfigAdmin]      = useStorage('configAdmin', {
     nombreLocal:'Ferretería', cotizacionUSD:1200,
@@ -459,7 +458,7 @@ export default function App() {
           {active==="clientes"    && <Clientes    clientes={clientes} setClientes={setClientes} ventas={ventas} setVentas={setVentas} productos={productos} setProductos={setProductos} configAdmin={configAdmin}/>}
           {active==="proveedores" && <Proveedores proveedores={proveedores} setProveedores={setProveedores} productos={productos} setProductos={setProductos} pedidos={pedidos} setPedidos={setPedidos} pagos={pagos} setPagos={setPagos} historialPrecios={historialPrecios} setHistorialPrecios={setHistorialPrecios} descuentos={descuentos} setDescuentos={setDescuentos} cotizacionUSD={configAdmin.cotizacionUSD||1200}/>}
           {active==="pedidos"     && <Pedidos     proveedores={proveedores} productos={productos} setProductos={setProductos} pedidos={pedidos} setPedidos={setPedidos} configAdmin={configAdmin} cotizacionUSD={configAdmin.cotizacionUSD||1200}/>}
-          {active==="market"      && <Market      offers={marketOffers} setOffers={setMarketOffers} snapshots={marketSnapshots} setSnapshots={setMarketSnapshots} activeCompanyId={activeCompanyId} setActiveCompanyId={setActiveCompanyId}/>}
+          {active==="market"      && <Market      offers={marketOffers} setOffers={setMarketOffers} activeCompanyId={activeCompanyId} setActiveCompanyId={setActiveCompanyId}/>}
           {active==="metricas"    && <Metricas    productos={productos} ventas={ventas} clientes={clientes} allCats={allCats} testDate={testDate}/>}
           {active==="calendario"  && <Calendario  pedidos={pedidos} ventas={ventas} proveedores={proveedores} pagosServicios={pagosServicios} setPagosServicios={setPagosServicios}/>}
         </main>

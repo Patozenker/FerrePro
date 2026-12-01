@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { BarChart2, Package, ShoppingCart, Users, Truck, ClipboardList, TrendingUp, AlertTriangle, Sun, Moon, LogOut, Calendar, Download, Upload } from 'lucide-react'
+import { BarChart2, Package, ShoppingCart, Users, Truck, ClipboardList, TrendingUp, AlertTriangle, Sun, Moon, Calendar, Download, Upload } from 'lucide-react'
 import { useTheme } from './ThemeContext'
 import { useStorage, clearStorage, getApiUrl } from './useStorage'
 import { setDateOverride } from './utils'
@@ -7,7 +7,6 @@ import {
   initProductos, initClientes, initProveedores, initVentas,
   initPedidos, initPagos, initHistorialPrecios, initDescuentos, CATS_DEFAULT, DATA_VERSION
 } from './data'
-import Login         from './components/Login'
 import Dashboard     from './components/Dashboard'
 import Inventario    from './components/Inventario'
 import Ventas        from './components/Ventas'
@@ -143,11 +142,7 @@ export default function App() {
   useEffect(()=>{ const t=setInterval(()=>setAhora(new Date()),30000); return ()=>clearInterval(t) },[])
   const fechaHora = ahora.toLocaleString('es-AR',{weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
 
-  const [usuario, setUsuario] = useState(() => {
-    try { const raw = sessionStorage.getItem('ferreteria_session'); return raw ? JSON.parse(raw) : null } catch { return null }
-  })
-  const handleLogin  = (u) => { try { sessionStorage.setItem('ferreteria_session', JSON.stringify(u)) } catch {}; setUsuario(u) }
-  const handleLogout = () => { try { sessionStorage.removeItem('ferreteria_session') } catch {}; setUsuario(null) }
+  const [usuario] = useState({ user: 'pato', nombre: 'Pato', rol: 'admin' })
 
   const [productos,        setProductos]        = useStorage('productos',        initProductos)
   const [clientes,         setClientes]         = useStorage('clientes',         initClientes)
@@ -219,8 +214,6 @@ export default function App() {
     const shown = sessionStorage.getItem('bday_shown')
     return hoyS === nacS && shown !== 'yes'
   })
-
-  if (!usuario) return <Login onLogin={handleLogin}/>
 
   // ── Notificaciones Mercado Pago (polling cada 15s si está configurado y hay backend) ──
   const [mpNotifs, setMpNotifs] = React.useState([])
@@ -361,10 +354,6 @@ export default function App() {
           </div>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center" }}>
             <span style={{ fontSize:12, color:C.subtle, fontWeight:500 }}>{usuario.nombre}</span>
-            <button onClick={handleLogout}
-              style={{ background:"none", border:`1px solid ${C.border}`, borderRadius:8, padding:"4px 8px", cursor:"pointer", color:C.red, display:"flex", alignItems:"center", gap:4, fontSize:11 }}>
-              <LogOut size={12}/> Salir
-            </button>
           </div>
         </div>
       </aside>

@@ -3,6 +3,10 @@ import fs from 'fs'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { createRequire } from 'module'
+import { MARKET_COMPANIES } from './src/market/companies.js'
+import { getGestCatalogReference } from './src/market/gestCatalogRef.js'
+import { INITIAL_MARKET_OFFERS } from './src/market/marketSeed.js'
+import { createOfferSnapshot, MARKET_CONTRACT_VERSION, queryPublishedOffers } from './src/market/marketService.js'
 
 const require    = createRequire(import.meta.url)
 const initSqlJs  = require('sql.js')
@@ -213,6 +217,60 @@ app.post('/api/mp/notifs/:id/done', (req, res) => {
     }
     res.json({ ok: true })
   } catch { res.json({ ok: false }) }
+})
+
+// ── Contratos explícitos Marketplace <-> ZencioGest Obras (solo lectura / snapshot) ──
+function resolveOrgId(req) {
+  return String(req.headers['x-zencio-org-id'] || req.query.organizationId || req.body?.organizationId || '').trim()
+}
+
+app.get('/api/gest/catalog-ref', (req, res) => {
+  const organizationId = resolveOrgId(req)
+  if (!organizationId) return res.status(400).json({ ok: false, error: 'organizationId obligatorio' })
+  res.json({ ok: true, data: getGestCatalogReference({ organizationId }) })
+})
+
+app.get('/api/market/offers', (req, res) => {
+  const organizationId = resolveOrgId(req)
+  if (!organizationId) return res.status(400).json({ ok: false, error: 'organizationId obligatorio' })
+  try {
+    let offers = INITIAL_MARKET_OFFERS
+    const r = db.exec("SELECT value FROM store WHERE key='marketOffers'")
+    if (r.length && r[0].values.length) {
+      offers = JSON.parse(r[0].values[0][0])
+    }
+    const data = queryPublishedOffers({
+      offers,
+      organizationId,
+      zencioCode: req.query.zencioCode || null,
+      resourceKey: req.query.resourceKey || null,
+      companyId: req.query.companyId || null,
+      resourceType: req.query.resourceType || null,
+    })
+    res.json({ ok: true, contractVersion: MARKET_CONTRACT_VERSION, companies: MARKET_COMPANIES, data })
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message })
+  }
+})
+
+app.post('/api/market/snapshots', (req, res) => {
+  const organizationId = resolveOrgId(req)
+  if (!organizationId) return res.status(400).json({ ok: false, error: 'organizationId obligatorio' })
+  try {
+    const { offerId, selectedBy } = req.body || {}
+    let offers = INITIAL_MARKET_OFFERS
+    const r = db.exec("SELECT value FROM store WHERE key='marketOffers'")
+    if (r.length && r[0].values.length) {
+      offers = JSON.parse(r[0].values[0][0])
+    }
+    const offer = offers.find(o => o.id === offerId && o.organizationId === organizationId)
+    if (!offer) return res.status(404).json({ ok: false, error: 'Oferta no encontrada para la organización' })
+    const company = MARKET_COMPANIES.find(c => c.id === offer.companyId)
+    const snapshot = createOfferSnapshot({ offer, company, selectedBy: selectedBy || 'GestObras APU' })
+    res.status(201).json({ ok: true, snapshot })
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message })
+  }
 })
 
 // Start

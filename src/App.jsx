@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { BarChart2, Package, ShoppingCart, Users, Truck, ClipboardList, TrendingUp, AlertTriangle, Sun, Moon, Calendar, Download, Upload } from 'lucide-react'
+import { BarChart2, Package, ShoppingCart, Users, Truck, ClipboardList, TrendingUp, AlertTriangle, Sun, Moon, Calendar, Download, Upload, Store } from 'lucide-react'
 import { useTheme } from './ThemeContext'
 import { useStorage, clearStorage, getApiUrl } from './useStorage'
 import { setDateOverride } from './utils'
@@ -15,7 +15,10 @@ import Proveedores   from './components/Proveedores'
 import Pedidos       from './components/Pedidos'
 import Metricas      from './components/Metricas'
 import Calendario    from './components/Calendario'
+import Market        from './components/Market'
 import ConfigAdmin   from './components/ConfigAdmin'
+import { INITIAL_MARKET_OFFERS } from './market/marketSeed'
+import { MARKET_COMPANIES } from './market/companies'
 
 const MODULES = [
   { id:"dashboard",   label:"Dashboard",    icon:BarChart2    },
@@ -24,6 +27,7 @@ const MODULES = [
   { id:"clientes",    label:"Clientes",     icon:Users        },
   { id:"proveedores", label:"Proveedores",  icon:Truck        },
   { id:"pedidos",     label:"Pedidos",      icon:ClipboardList},
+  { id:"market",      label:"Market",       icon:Store        },
   { id:"metricas",    label:"Métricas",     icon:TrendingUp   },
   { id:"calendario",  label:"Calendario",   icon:Calendar     },
 ]
@@ -170,6 +174,9 @@ export default function App() {
     : (Array.isArray(u)?u:(u?.descuentos||[])))
   const [categoriasExtra,  setCategoriasExtra]  = useStorage('categoriasExtra',  [])
   const [pagosServicios,   setPagosServicios]   = useStorage('pagosServicios',   [])
+  const [marketOffers,     setMarketOffers]     = useStorage('marketOffers',     INITIAL_MARKET_OFFERS)
+  const [marketSnapshots,  setMarketSnapshots]  = useStorage('marketSnapshots',  [])
+  const [activeCompanyId,  setActiveCompanyId]  = useState(MARKET_COMPANIES[0].id)
   const [configAdmin,      setConfigAdmin]      = useStorage('configAdmin', {
     nombreLocal:'Ferretería', cotizacionUSD:1200,
     condIva:'Resp. Inscripto', logoCustom:null
@@ -452,6 +459,7 @@ export default function App() {
           {active==="clientes"    && <Clientes    clientes={clientes} setClientes={setClientes} ventas={ventas} setVentas={setVentas} productos={productos} setProductos={setProductos} configAdmin={configAdmin}/>}
           {active==="proveedores" && <Proveedores proveedores={proveedores} setProveedores={setProveedores} productos={productos} setProductos={setProductos} pedidos={pedidos} setPedidos={setPedidos} pagos={pagos} setPagos={setPagos} historialPrecios={historialPrecios} setHistorialPrecios={setHistorialPrecios} descuentos={descuentos} setDescuentos={setDescuentos} cotizacionUSD={configAdmin.cotizacionUSD||1200}/>}
           {active==="pedidos"     && <Pedidos     proveedores={proveedores} productos={productos} setProductos={setProductos} pedidos={pedidos} setPedidos={setPedidos} configAdmin={configAdmin} cotizacionUSD={configAdmin.cotizacionUSD||1200}/>}
+          {active==="market"      && <Market      offers={marketOffers} setOffers={setMarketOffers} snapshots={marketSnapshots} setSnapshots={setMarketSnapshots} activeCompanyId={activeCompanyId} setActiveCompanyId={setActiveCompanyId}/>}
           {active==="metricas"    && <Metricas    productos={productos} ventas={ventas} clientes={clientes} allCats={allCats} testDate={testDate}/>}
           {active==="calendario"  && <Calendario  pedidos={pedidos} ventas={ventas} proveedores={proveedores} pagosServicios={pagosServicios} setPagosServicios={setPagosServicios}/>}
         </main>

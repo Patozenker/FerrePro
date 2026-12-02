@@ -24,7 +24,7 @@ import {
   Play,
   ChevronRight,
 } from 'lucide-react'
-import { MARKET_COMPANIES } from '../market/companies'
+import { DEMO_USERS, MARKET_COMPANIES } from '../market/companies'
 import { OBRA_RESOURCES_REFERENCE } from '../market/gestCatalogRef'
 import { UNIT_DIMENSIONS, formatMinorUnits, toMinorUnits } from '../market/unitConversions'
 import { upsertCompanyOffer } from '../market/marketService'
@@ -168,6 +168,11 @@ export default function Market({
     [activeCompanyId]
   )
 
+  const activeDemoUser = useMemo(
+    () => DEMO_USERS.find(u => u.companyId === activeCompanyId) || DEMO_USERS[0],
+    [activeCompanyId]
+  )
+
   const myCompanyOffers = useMemo(
     () => offers.filter(o => o.companyId === activeCompanyId),
     [offers, activeCompanyId]
@@ -226,6 +231,7 @@ export default function Market({
       const res = upsertCompanyOffer({
         offers,
         activeCompanyId,
+        actorUserId: activeDemoUser.id,
         organizationId: DEFAULT_ORG_ID,
         input: { ...offer, status: nextStatus },
       })
@@ -285,6 +291,7 @@ export default function Market({
       const res = upsertCompanyOffer({
         offers,
         activeCompanyId,
+        actorUserId: activeDemoUser.id,
         organizationId: DEFAULT_ORG_ID,
         input: {
           id: formModal.mode === 'edit' ? d.id : undefined,
@@ -326,8 +333,8 @@ export default function Market({
               <Store size={20} />
             </div>
             <div>
-              <div className="mkt-brand-title">FerrePro Market</div>
-              <div className="mkt-brand-sub">Portal de prueba · 6 empresas</div>
+              <div className="mkt-brand-title">FerrePro Market <span style={{ fontSize: 10, background: '#111827', color: '#ffe600', padding: '2px 6px', borderRadius: 4, verticalAlign: 'middle' }}>DEMO</span></div>
+              <div className="mkt-brand-sub">Datos ficticios · No reales para GestObras</div>
             </div>
           </button>
 
@@ -974,13 +981,18 @@ export default function Market({
 
               <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
                 <select
-                  aria-label="Empresa proveedora activa"
+                  aria-label="Usuario de prueba activo"
                   className="mkt-select"
-                  value={activeCompanyId}
-                  onChange={e => setActiveCompanyId(e.target.value)}
+                  value={activeDemoUser.id}
+                  onChange={e => {
+                    const u = DEMO_USERS.find(x => x.id === e.target.value)
+                    if (u) setActiveCompanyId(u.companyId)
+                  }}
                 >
-                  {MARKET_COMPANIES.map(c => (
-                    <option key={c.id} value={c.id}>{c.nombre}</option>
+                  {DEMO_USERS.map(u => (
+                    <option key={u.id} value={u.id}>
+                      {u.displayName} (@{u.username})
+                    </option>
                   ))}
                 </select>
                 <button className="mkt-btn-primary" onClick={openNewOffer}>
@@ -989,8 +1001,8 @@ export default function Market({
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', border: '1px solid #e5e7eb', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 12.5 }}>
-              <strong>{activeCompany.nombre}</strong> · CUIT {activeCompany.cuit} · {activeCompany.condicionIva} · {activeCompany.ciudad} ({myCompanyOffers.length} ofertas)
+            <div style={{ background: '#fffbeb', border: '1px solid #fcd34d', color: '#92400e', borderRadius: 8, padding: '10px 14px', marginBottom: 14, fontSize: 12.5 }}>
+              <strong>ENTORNO DEMO ({activeDemoUser.id} / @{activeDemoUser.username})</strong> · Empresa: <strong>{activeCompany.nombre}</strong> · CUIT {activeCompany.cuit} · {activeCompany.ciudad} ({myCompanyOffers.length} ofertas aisladas) — Prohibido usar estos precios sintéticos como cotizaciones reales en GestObras.
             </div>
 
             <div style={{ overflowX: 'auto' }}>

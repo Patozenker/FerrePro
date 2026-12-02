@@ -247,7 +247,16 @@ app.get('/api/market/offers', (req, res) => {
       companyId: req.query.companyId || null,
       resourceType: req.query.resourceType || null,
     })
-    res.json({ ok: true, contractVersion: MARKET_CONTRACT_VERSION, companies: MARKET_COMPANIES, data })
+    res.json({
+      ok: true,
+      contractVersion: MARKET_CONTRACT_VERSION,
+      environment: 'DEMO',
+      dataClassification: 'DEMO',
+      isRealQuote: false,
+      demoWarning: 'Datos sintéticos DEMO de FerrePro. Prohibido usarlos como cotizaciones reales en presupuestos de GestObras.',
+      companies: MARKET_COMPANIES,
+      data,
+    })
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message })
   }
@@ -267,7 +276,13 @@ app.post('/api/market/snapshots', (req, res) => {
     if (!offer) return res.status(404).json({ ok: false, error: 'Oferta no encontrada para la organización' })
     const company = MARKET_COMPANIES.find(c => c.id === offer.companyId)
     const snapshot = createOfferSnapshot({ offer, company, selectedBy: selectedBy || 'GestObras APU' })
-    res.status(201).json({ ok: true, snapshot })
+    res.status(201).json({
+      ok: true,
+      environment: 'DEMO',
+      dataClassification: 'DEMO',
+      isRealQuote: false,
+      snapshot,
+    })
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message })
   }

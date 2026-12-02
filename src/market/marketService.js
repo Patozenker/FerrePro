@@ -1,4 +1,5 @@
 import { findGestMasterByCode } from './gestCatalogRef.js'
+import { findDemoUserById } from './companies.js'
 import { computeNormalizedUnitPriceMinor, validateMaterialConversion } from './unitConversions.js'
 
 export const MARKET_CONTRACT_VERSION = '1.0.0'
@@ -68,12 +69,20 @@ export function evaluateOfferCompliance(offer) {
 export function upsertCompanyOffer({
   offers,
   activeCompanyId,
+  actorUserId = null,
   organizationId,
   input,
   nowIso = new Date().toISOString(),
 }) {
   if (!activeCompanyId) throw new Error('Empresa activa requerida.')
   if (!organizationId) throw new Error('organizationId requerido.')
+
+  if (actorUserId) {
+    const actor = findDemoUserById(actorUserId)
+    if (!actor || actor.companyId !== activeCompanyId) {
+      throw new Error(`Aislamiento violado: el usuario '${actorUserId}' no pertenece a la empresa '${activeCompanyId}'.`)
+    }
+  }
 
   const existing = input.id ? offers.find(o => o.id === input.id) : null
   if (existing && existing.companyId !== activeCompanyId) {
@@ -108,6 +117,9 @@ export function upsertCompanyOffer({
     ...candidate,
     status,
     homologationStatus: compliance.homologationStatus,
+    isDemo: true,
+    dataClassification: 'DEMO',
+    isRealQuote: false,
   }
 
   const nextOffers = existing
@@ -147,6 +159,9 @@ export function queryPublishedOffers({
       })
       return {
         ...o,
+        isDemo: o.isDemo !== false,
+        dataClassification: o.dataClassification || 'DEMO',
+        isRealQuote: false,
         normalizedPriceMinor,
         normalizedUnitCode: o.resourceType === 'material' ? o.gestBaseUnit : o.contractUnit,
       }
@@ -221,6 +236,9 @@ export function createOfferSnapshot({ offer, company, selectedBy = 'Obras APU', 
 
   return Object.freeze({
     snapshotVersion: MARKET_CONTRACT_VERSION,
+    isDemo: offer.isDemo !== false,
+    dataClassification: offer.dataClassification || 'DEMO',
+    isRealQuote: false,
     offerId: offer.id,
     organizationId: offer.organizationId,
     resourceKey: offer.resourceKey,

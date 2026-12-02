@@ -150,6 +150,9 @@ export function confirmTestOrder({
   const order = Object.freeze({
     id: orderId,
     isTestOrder: true,
+    isDemo: true,
+    dataClassification: 'DEMO',
+    isRealQuote: false,
     notice: TEST_ORDER_NOTICE,
     status: 'confirmado_prueba',
     createdAt: nowIso,

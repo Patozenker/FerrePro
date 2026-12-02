@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { initProductos } from '../src/data/productos.js'
-import { MARKET_COMPANIES } from '../src/market/companies.js'
+import { DEMO_USERS, MARKET_COMPANIES } from '../src/market/companies.js'
 import { getGestCatalogReference, OBRA_RESOURCES_REFERENCE } from '../src/market/gestCatalogRef.js'
 import { INITIAL_MARKET_OFFERS, DEFAULT_ORG_ID } from '../src/market/marketSeed.js'
 import {
@@ -125,7 +125,7 @@ describe('Etapa 2 — MVP Marketplace FerrePro adaptado a ZencioGest', () => {
       resourceKey: 'MAT-CEM-50',
     })
     expect(matrixCem.allComparable).toBe(true)
-    expect(matrixCem.rows.length).toBe(3)
+    expect(matrixCem.rows.length).toBe(4)
     expect(matrixCem.rows[0].normalizedPriceMinor).toBeLessThanOrEqual(matrixCem.rows[1].normalizedPriceMinor)
 
     const matrixLabor = buildComparisonMatrix({
@@ -136,7 +136,7 @@ describe('Etapa 2 — MVP Marketplace FerrePro adaptado a ZencioGest', () => {
     })
     expect(matrixLabor.allComparable).toBe(true)
     expect(matrixLabor.comparableUnit).toBe('H')
-    expect(matrixLabor.rows).toHaveLength(2)
+    expect(matrixLabor.rows).toHaveLength(3)
 
     // Cobertura mínima de recursos de Obras
     expect(OBRA_RESOURCES_REFERENCE.some(r => r.resourceType === 'labor')).toBe(true)
@@ -237,5 +237,38 @@ describe('Etapa 2 — MVP Marketplace FerrePro adaptado a ZencioGest', () => {
     })
     expect(updated.saved.priceMinor).toBe(2500000)
     expect(order.providerGroups[0].lines[0].unitPriceMinor).toBe(1180000)
+    expect(order.isDemo).toBe(true)
+    expect(order.dataClassification).toBe('DEMO')
+    expect(order.isRealQuote).toBe(false)
+  })
+
+  it('9. Usuarios DEMO, variedad de precios y marcado estricto DEMO (no real para GestObras)', () => {
+    expect(DEMO_USERS).toHaveLength(6)
+    expect(DEMO_USERS.every(u => u.isDemo === true && u.dataClassification === 'DEMO')).toBe(true)
+    expect(MARKET_COMPANIES.every(c => c.isDemo === true && c.dataClassification === 'DEMO')).toBe(true)
+
+    // Aislamiento usuario <-> empresa: USR-DEMO-02 no puede editar ofertas de EMP-01
+    const offerEmp01 = INITIAL_MARKET_OFFERS.find(o => o.companyId === 'EMP-01')
+    expect(() =>
+      upsertCompanyOffer({
+        offers: INITIAL_MARKET_OFFERS,
+        activeCompanyId: 'EMP-01',
+        actorUserId: 'USR-DEMO-02',
+        organizationId: DEFAULT_ORG_ID,
+        input: { ...offerEmp01, priceMinor: 999999 },
+      })
+    ).toThrow(/Aislamiento violado/)
+
+    // Todas las ofertas iniciales están marcadas como DEMO y nunca como cotización real
+    expect(INITIAL_MARKET_OFFERS.length).toBe(44)
+    expect(INITIAL_MARKET_OFFERS.every(o => o.isDemo === true && o.dataClassification === 'DEMO' && o.isRealQuote === false)).toBe(true)
+
+    // Variedad de precios (económico / intermedio / costoso) en recursos clave
+    const cem = buildComparisonMatrix({ offers: INITIAL_MARKET_OFFERS, companies: MARKET_COMPANIES, organizationId: DEFAULT_ORG_ID, resourceKey: 'MAT-CEM-50' })
+    expect(cem.rows).toHaveLength(4)
+    expect(cem.rows[0].normalizedPriceMinor).toBeLessThan(cem.rows[3].normalizedPriceMinor)
+
+    const eleLabor = buildComparisonMatrix({ offers: INITIAL_MARKET_OFFERS, companies: MARKET_COMPANIES, organizationId: DEFAULT_ORG_ID, resourceKey: 'MO-ELE-INS' })
+    expect(eleLabor.rows).toHaveLength(2)
   })
 })

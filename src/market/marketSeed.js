@@ -2,6 +2,35 @@ import { evaluateOfferCompliance } from './marketService.js'
 
 export const DEFAULT_ORG_ID = 'ORG-ZENCIO-DEMO'
 
+const PHOTO_BY_RESOURCE = {
+  'MAT-CEM-50': 'https://images.unsplash.com/photo-1518709766631-a6a7f45921c3?auto=format&fit=crop&w=600&q=80',
+  'MAT-CAL-25': 'https://images.unsplash.com/photo-1518709766631-a6a7f45921c3?auto=format&fit=crop&w=600&q=80',
+  'MAT-ARE-GRU': 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80',
+  'MAT-ARE-FIN': 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80',
+  'MAT-LAD-18': 'https://images.unsplash.com/photo-1590075865003-e48277faa558?auto=format&fit=crop&w=600&q=80',
+  'MAT-HOR-H21': 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=600&q=80',
+  'MAT-HIE-012': 'https://images.unsplash.com/photo-1565008447742-97f6f38c985c?auto=format&fit=crop&w=600&q=80',
+  'MAT-HIE-010': 'https://images.unsplash.com/photo-1565008447742-97f6f38c985c?auto=format&fit=crop&w=600&q=80',
+  'MAT-MAL-Q188': 'https://images.unsplash.com/photo-1565008447742-97f6f38c985c?auto=format&fit=crop&w=600&q=80',
+  'MAT-VIG-T11': 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=600&q=80',
+  'MAT-BOV-SAP': 'https://images.unsplash.com/photo-1590075865003-e48277faa558?auto=format&fit=crop&w=600&q=80',
+  'MAT-YES-125': 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=600&q=80',
+  'MAT-ABE-PUE': 'https://images.unsplash.com/photo-1506377295352-e3154d43ea9e?auto=format&fit=crop&w=600&q=80',
+  'MAT-ABE-DVH': 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=600&q=80',
+  'MAT-CAB-25C': 'https://images.unsplash.com/photo-1558346490-a72e53ae2d4f?auto=format&fit=crop&w=600&q=80',
+  'MAT-CAN-204': 'https://images.unsplash.com/photo-1585704032915-c3400ca199e7?auto=format&fit=crop&w=600&q=80',
+  'MAT-TOR-T1': 'https://images.unsplash.com/photo-1584715642381-6f1c4b452b1c?auto=format&fit=crop&w=600&q=80',
+  'MAT-LAT-INT': 'https://images.unsplash.com/photo-1589939705384-5185137a7f0f?auto=format&fit=crop&w=600&q=80',
+  'MAT-TAL-650': 'https://images.unsplash.com/photo-1504148455328-c376907d081c?auto=format&fit=crop&w=600&q=80',
+  'MO-ALB-OFI': 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80',
+  'MO-ARM-OFI': 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80',
+  'MO-AYU-OBR': 'https://images.unsplash.com/photo-1541888946425-d81bb19240f5?auto=format&fit=crop&w=600&q=80',
+  'MO-ELE-INS': 'https://images.unsplash.com/photo-1621905251918-48416bd8575a?auto=format&fit=crop&w=600&q=80',
+  'MO-PLO-INS': 'https://images.unsplash.com/photo-1581578731548-c646400cc696?auto=format&fit=crop&w=600&q=80',
+  'MO-SEC-COL': 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=600&q=80',
+  'SUB-MOV-SUE': 'https://images.unsplash.com/photo-1581094271901-8022df4466f9?auto=format&fit=crop&w=600&q=80',
+}
+
 function makeOffer(raw) {
   const base = {
     organizationId: DEFAULT_ORG_ID,
@@ -11,6 +40,7 @@ function makeOffer(raw) {
     status: 'published',
     updatedAt: '2026-12-01T10:00:00Z',
     validUntil: '2026-12-31',
+    foto: PHOTO_BY_RESOURCE[raw.resourceKey] || null,
     ...raw,
   }
   const compliance = evaluateOfferCompliance(base)

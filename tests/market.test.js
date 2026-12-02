@@ -11,6 +11,14 @@ import {
   upsertCompanyOffer,
 } from '../src/market/marketService.js'
 import { computeNormalizedUnitPriceMinor, validateMaterialConversion } from '../src/market/unitConversions.js'
+import {
+  addToCart,
+  confirmTestOrder,
+  groupCartByProvider,
+  removeFromCart,
+  TEST_ORDER_NOTICE,
+  updateCartQty,
+} from '../src/market/cartService.js'
 
 describe('Etapa 2 — MVP Marketplace FerrePro adaptado a ZencioGest', () => {
   it('1. Conserva los SKU originales de FerrePro sin eliminar ni renumerar', () => {
@@ -165,5 +173,69 @@ describe('Etapa 2 — MVP Marketplace FerrePro adaptado a ZencioGest', () => {
       zencioCode: 'ZEN-CEM-001',
     })
     expect(pub.some(o => o.id === 'OFR-001')).toBe(false)
+  })
+
+  it('7. Carrito funcional: agrega productos/servicios, consolida líneas, agrupa por proveedor y calcula totales', () => {
+    const cemento = INITIAL_MARKET_OFFERS.find(o => o.id === 'OFR-001') // EMP-01, 1.180.000
+    const hierro = INITIAL_MARKET_OFFERS.find(o => o.id === 'OFR-004')  // EMP-02, 1.940.000
+    const labor = INITIAL_MARKET_OFFERS.find(o => o.id === 'OFR-026')   // EMP-06, 780.000 (Mano de Obra)
+
+    let cart = []
+    cart = addToCart({ cart, offer: cemento, qty: 2, companyName: 'Corralón Norte S.A. (Prueba)' })
+    // Volver a agregar cemento debe consolidar la línea (qty = 5), no duplicarla
+    cart = addToCart({ cart, offer: cemento, qty: 3, companyName: 'Corralón Norte S.A. (Prueba)' })
+    expect(cart).toHaveLength(1)
+    expect(cart[0].qty).toBe(5)
+
+    cart = addToCart({ cart, offer: hierro, qty: 2, companyName: 'Hierros & Estructuras del Sur (Prueba)' })
+    cart = addToCart({ cart, offer: labor, qty: 4, companyName: 'Constructora & Oficios Red (Prueba)' })
+    expect(cart).toHaveLength(3)
+
+    // Actualizar cantidad y validar rechazo de cantidades <= 0
+    cart = updateCartQty({ cart, offerId: hierro.id, qty: 3 })
+    expect(() => updateCartQty({ cart, offerId: hierro.id, qty: 0 })).toThrow()
+
+    const grouped = groupCartByProvider({ cart, companies: MARKET_COMPANIES })
+    expect(grouped.groups).toHaveLength(3)
+    expect(grouped.totalItems).toBe(5 + 3 + 4)
+    // 5*1180000 + 3*1940000 + 4*780000 = 5900000 + 5820000 + 3120000 = 14840000
+    expect(grouped.totalsByCurrency.ARS).toBe(14840000)
+
+    // Quitar una línea
+    cart = removeFromCart({ cart, offerId: labor.id })
+    expect(cart).toHaveLength(2)
+  })
+
+  it('8. Confirmación de pedido de prueba: genera ID único, aviso sin pago/envío y snapshot inmutable', () => {
+    const cemento = INITIAL_MARKET_OFFERS.find(o => o.id === 'OFR-001')
+    const hierro = INITIAL_MARKET_OFFERS.find(o => o.id === 'OFR-004')
+
+    let cart = addToCart({ cart: [], offer: cemento, qty: 2 })
+    cart = addToCart({ cart, offer: hierro, qty: 1 })
+
+    const { order, orders } = confirmTestOrder({
+      cart,
+      companies: MARKET_COMPANIES,
+      buyer: { nombre: 'Estudio Prueba SA', email: 'estudio@prueba.local' },
+      existingOrders: [],
+      nowIso: '2026-12-02T16:20:00Z',
+    })
+
+    expect(order.id).toMatch(/^PED-MKT-00001-/)
+    expect(order.isTestOrder).toBe(true)
+    expect(order.notice).toBe(TEST_ORDER_NOTICE)
+    expect(order.providerGroups).toHaveLength(2)
+    expect(order.totalsByCurrency.ARS).toBe(2 * 1180000 + 1940000)
+    expect(orders).toHaveLength(1)
+
+    // Modificar la oferta original después de confirmar NO altera el snapshot del pedido
+    const updated = upsertCompanyOffer({
+      offers: INITIAL_MARKET_OFFERS,
+      activeCompanyId: 'EMP-01',
+      organizationId: DEFAULT_ORG_ID,
+      input: { ...cemento, priceMinor: 2500000 },
+    })
+    expect(updated.saved.priceMinor).toBe(2500000)
+    expect(order.providerGroups[0].lines[0].unitPriceMinor).toBe(1180000)
   })
 })
